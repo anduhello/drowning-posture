@@ -1,0 +1,7 @@
+Set shell = CreateObject("WScript.Shell")
+Set files = CreateObject("Scripting.FileSystemObject")
+root = files.GetParentFolderName(WScript.ScriptFullName)
+appFolder = files.BuildPath(root, "desktop-posture")
+launcher = files.BuildPath(appFolder, "node_modules\.bin\electron.cmd")
+shell.CurrentDirectory = appFolder
+shell.Run Chr(34) & launcher & Chr(34) & " .", 0, False

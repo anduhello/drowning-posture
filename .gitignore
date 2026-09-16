@@ -1,0 +1,10 @@
+node_modules/
+.pnpm-store/
+posture-monitor-dist/
+.env
+.env.*
+*.log
+*.db
+*.sqlite*
+.DS_Store
+Thumbs.db

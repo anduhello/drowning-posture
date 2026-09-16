@@ -1,0 +1,16 @@
+{
+  "name": "mind-your-posture-desktop-pet",
+  "version": "1.0.0",
+  "private": true,
+  "description": "体态请注意桌面宠物",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^38.0.0"
+  },
+  "dependencies": {
+    "@mediapipe/face_detection": "^0.4.1646425229"
+  }
+}
