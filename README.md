@@ -40,5 +40,6 @@ pnpm start
 - `desktop-posture/`：Electron 置顶窗口和本地 HTTP 服务。
 - `boat-sources/`：三艘船的 Blender 源文件。
 - `assets/projects/`：游戏奖励插图。
+- `posture-monitor/public/paper-tide/`：Paper Tide 水下背景与 512px 透明精灵。六种生态奖励现在直接使用这些手绘纸艺素材，而不是代码几何体；素材包附带的 `README.txt` 保留在目录中。
 
 公开源码不等于已经上线网页，也不等于提供打包好的桌面安装包。第三方库、模型和素材仍遵循各自许可；公开展示不自动授予素材再分发许可。发布者应确认上传素材的来源和使用权。

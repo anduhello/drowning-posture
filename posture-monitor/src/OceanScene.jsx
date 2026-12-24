@@ -8,21 +8,41 @@ const BOATS = {
   origami: `${import.meta.env.BASE_URL}boats/03_origami_boat.glb`
 };
 
-function createDecoration(item) {
+const PAPER_TIDE_SPRITES = {
+  goldfish: 'fish-sun.png',
+  'moon-jelly': 'jellyfish.png',
+  'pink-coral': 'coral-branch.png',
+  kelp: 'seaweed-kelp.png',
+  'star-rock': 'rock-big.png',
+  'pearl-lamp': 'shell.png'
+};
+
+const PAPER_TIDE_SPRITE_SIZES = {
+  goldfish: [1.65, 1.05],
+  'moon-jelly': [1.35, 1.55],
+  'pink-coral': [1.15, 1.55],
+  kelp: [1.15, 1.9],
+  'star-rock': [1.2, 0.9],
+  'pearl-lamp': [0.9, 0.9]
+};
+
+function createDecoration(item, textureLoader) {
   const group = new THREE.Group();
-  const colors = { goldfish: '#ffb447', 'moon-jelly': '#a7ddff', 'pink-coral': '#ff7795', kelp: '#20b9a2', 'star-rock': '#728ca0', 'pearl-lamp': '#fff0b8' };
-  const material = new THREE.MeshStandardMaterial({ color: colors[item.id] || '#20b9a2', roughness: 0.65, emissive: item.id === 'pearl-lamp' ? '#8a7137' : '#000000', emissiveIntensity: 0.8 });
-  if (item.id === 'goldfish' || item.id === 'moon-jelly') {
-    const body = new THREE.Mesh(new THREE.SphereGeometry(item.id === 'moon-jelly' ? 0.28 : 0.2, 16, 10), material);
-    body.scale.set(1.5, item.id === 'moon-jelly' ? 0.7 : 0.85, 0.72);
-    body.position.y = item.id === 'moon-jelly' ? 1.25 : 0.8;
-    group.add(body);
-  } else if (item.id === 'star-rock') {
-    group.add(new THREE.Mesh(new THREE.DodecahedronGeometry(0.42, 0), material));
-  } else {
-    const heights = { 'pink-coral': 1.2, kelp: 1.5, 'pearl-lamp': 0.72 };
-    group.add(new THREE.Mesh(new THREE.ConeGeometry(item.id === 'pearl-lamp' ? 0.3 : 0.14, heights[item.id] || 1, 8), material));
-  }
+  const spriteAsset = PAPER_TIDE_SPRITES[item.id];
+  const texture = textureLoader.load(`${import.meta.env.BASE_URL}paper-tide/sprites-512/${spriteAsset}`);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false, depthTest: false });
+  const sprite = new THREE.Sprite(material);
+  sprite.renderOrder = 12;
+  const [width, height] = PAPER_TIDE_SPRITE_SIZES[item.id] || [1, 1];
+  sprite.scale.set(width, height, 1);
+  sprite.position.y = item.id === 'moon-jelly' ? 1.05 : item.id === 'goldfish' ? 0.75 : 0.4;
+  sprite.userData.baseY = sprite.position.y;
+  group.add(sprite);
+  group.userData.sprite = sprite;
+  group.userData.texture = texture;
+  group.userData.material = material;
   group.position.set(item.x, -3.86, item.z);
   return group;
 }
@@ -47,6 +67,16 @@ function OceanScene({ badness, score, nose, boatSkin, placedItems = [], placemen
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     mount.append(renderer.domElement);
+
+    const textureLoader = new THREE.TextureLoader();
+    const backdropTexture = textureLoader.load(`${import.meta.env.BASE_URL}paper-tide/backgrounds/1-water-1920x1080.png`);
+    backdropTexture.colorSpace = THREE.SRGBColorSpace;
+    const backdrop = new THREE.Mesh(
+      new THREE.PlaneGeometry(26, 14.625),
+      new THREE.MeshBasicMaterial({ map: backdropTexture, transparent: true, opacity: 0.6, depthWrite: false })
+    );
+    backdrop.position.set(0, 0.2, -10);
+    scene.add(backdrop);
 
     scene.add(new THREE.HemisphereLight('#dff8ff', '#032038', 2.7));
     const sun = new THREE.DirectionalLight('#fff0d2', 3.2);
@@ -100,6 +130,7 @@ function OceanScene({ badness, score, nose, boatSkin, placedItems = [], placemen
     const water = new THREE.Mesh(waterGeometry, waterMaterial);
     water.rotation.x = -Math.PI / 2;
     water.position.y = 0;
+    water.renderOrder = 2;
     scene.add(water);
 
     const seabed = new THREE.Mesh(
@@ -124,6 +155,7 @@ function OceanScene({ badness, score, nose, boatSkin, placedItems = [], placemen
     scene.add(bubbles);
 
     const ecosystem = new THREE.Group();
+    ecosystem.renderOrder = 10;
     scene.add(ecosystem);
     let placedSignature = '';
 
@@ -174,9 +206,16 @@ function OceanScene({ badness, score, nose, boatSkin, placedItems = [], placemen
           const child = ecosystem.children.pop();
           child.traverse((node) => { node.geometry?.dispose(); node.material?.dispose(); });
         }
-        current.placedItems.forEach((item) => ecosystem.add(createDecoration(item)));
+        current.placedItems.forEach((item) => ecosystem.add(createDecoration(item, textureLoader)));
         placedSignature = nextSignature;
       }
+      ecosystem.children.forEach((item, index) => {
+        const sprite = item.userData.sprite;
+        if (!sprite) return;
+        const baseY = sprite.userData.baseY || 0;
+        sprite.position.y = baseY + Math.sin(elapsed * 1.4 + index * 0.8) * 0.06;
+        item.rotation.z = Math.sin(elapsed * 0.7 + index) * 0.025;
+      });
       scene.background.lerp(new THREE.Color(current.badness > 0.5 ? '#020710' : '#79c8e8'), 0.025);
       renderer.render(scene, camera);
       animationFrame = requestAnimationFrame(render);
@@ -215,6 +254,9 @@ function OceanScene({ badness, score, nose, boatSkin, placedItems = [], placemen
       bubbleGeometry.dispose();
       bubbleMaterial.dispose();
       renderer.dispose();
+      backdrop.geometry.dispose();
+      backdrop.material.dispose();
+      backdropTexture.dispose();
       renderer.domElement.remove();
     };
   }, [boatSkin, compact]);
