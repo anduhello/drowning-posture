@@ -95,43 +95,66 @@ export function useVisionTracking(onFrame) {
   const [error, setError] = useState('');
   callbackRef.current = onFrame;
 
+  const generation = useRef(0);
+  const monitor = useRef(0);
+  const loading = useRef(null);
+  const [signal,setSignal] = useState('');
   const refreshDevices = useCallback(async () => {
     const list = await navigator.mediaDevices.enumerateDevices();
-    setDevices(list.filter((device) => device.kind === 'videoinput'));
+    const cameras = list.filter(device => device.kind === 'videoinput' && device.deviceId);
+    setDevices(cameras);
+    if (!streamRef.current && cameras.length) {
+      const saved = localStorage.getItem('postureCamera');
+      const preferred = cameras.find(c=>c.deviceId===saved) || cameras.find(c=>/UVC|integrated|内置/i.test(c.label));
+      setSelectedDevice(id => cameras.some(c=>c.deviceId===id) ? id : preferred?.deviceId || '');
+    }
   }, []);
 
   const ensureModels = useCallback(async () => {
     if (poseRef.current && faceRef.current) return;
+    if (loading.current) return loading.current;
     setModelState('loading');
-    const { FaceLandmarker, FilesetResolver, PoseLandmarker } = await import('@mediapipe/tasks-vision');
-    const files = await FilesetResolver.forVisionTasks(`${BASE}wasm`);
-    const [pose, face] = await Promise.all([
-      PoseLandmarker.createFromOptions(files, {
-        baseOptions: { modelAssetPath: `${BASE}models/pose_landmarker_lite.task`, delegate: 'GPU' },
-        runningMode: 'VIDEO',
-        numPoses: 1,
-        minPoseDetectionConfidence: 0.58,
-        minPosePresenceConfidence: 0.58,
-        minTrackingConfidence: 0.56
-      }),
-      FaceLandmarker.createFromOptions(files, {
-        baseOptions: { modelAssetPath: `${BASE}models/face_landmarker.task`, delegate: 'GPU' },
-        runningMode: 'VIDEO',
-        numFaces: 1,
-        outputFaceBlendshapes: true,
-        minFaceDetectionConfidence: 0.55,
-        minTrackingConfidence: 0.55
-      })
-    ]);
-    poseRef.current = pose;
-    faceRef.current = face;
-    setModelState('ready');
+    loading.current = (async () => {
+      const { FaceLandmarker, FilesetResolver, PoseLandmarker } = await import('@mediapipe/tasks-vision');
+      const files = await FilesetResolver.forVisionTasks(`${BASE}wasm`);
+      const load = async delegate => {
+        const results = await Promise.allSettled([
+          PoseLandmarker.createFromOptions(files, {
+            baseOptions: { modelAssetPath: `${BASE}models/pose_landmarker_lite.task`, delegate },
+            runningMode: 'VIDEO',
+            numPoses: 1,
+            minPoseDetectionConfidence: 0.58,
+            minPosePresenceConfidence: 0.58,
+            minTrackingConfidence: 0.56
+          }),
+          FaceLandmarker.createFromOptions(files, {
+            baseOptions: { modelAssetPath: `${BASE}models/face_landmarker.task`, delegate },
+            runningMode: 'VIDEO',
+            numFaces: 1,
+            outputFaceBlendshapes: true,
+            minFaceDetectionConfidence: 0.55,
+            minTrackingConfidence: 0.55
+          })
+        ]);
+        const failed = results.find(r=>r.status==='rejected');
+        if (failed) {
+          results.forEach(r=>r.value?.close());
+          throw failed.reason;
+        }
+        return results.map(r=>r.value);
+      };
+      const [pose,face] = await load('GPU').catch(()=>load('CPU'));
+      poseRef.current = pose;
+      faceRef.current = face;
+      setModelState('ready');
+    })().finally(()=>{loading.current=null;});
+    return loading.current;
   }, []);
 
   const analyze = useCallback(() => {
     const video = videoRef.current;
     if (!video || video.readyState < 2 || !poseRef.current) {
-      frameRef.current = requestAnimationFrame(analyze);
+      frameRef.current = window.setTimeout(analyze, 70);
       return;
     }
     const now = performance.now();
@@ -158,46 +181,111 @@ export function useVisionTracking(onFrame) {
       }
       callbackRef.current?.({ landmarks, metrics, blink, faceLandmarks });
     }
-    frameRef.current = requestAnimationFrame(analyze);
+    frameRef.current = window.setTimeout(analyze, 70);
   }, []);
 
   const stopCamera = useCallback(() => {
-    cancelAnimationFrame(frameRef.current);
+    generation.current++;
+    clearInterval(monitor.current);
+    lastVideoTimeRef.current = -1;
+    setError('');
+    setSignal('');
+    clearTimeout(frameRef.current);
     streamRef.current?.getTracks().forEach((track) => track.stop());
     streamRef.current = null;
     if (videoRef.current) videoRef.current.srcObject = null;
     setCameraActive(false);
+    callbackRef.current?.({metrics:null});
     drawTracking(overlayRef.current, videoRef.current || {}, null);
     drawFaceMesh(meshRef.current, null);
   }, []);
 
   const startCamera = useCallback(async (deviceId = selectedDevice) => {
-    setError('');
+    stopCamera();
+    const request = generation.current;
+    let deadline;
     try {
-      stopCamera();
-      await ensureModels();
+      if (!navigator.mediaDevices?.getUserMedia) throw Error('请通过桌宠或 localhost 打开');
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: deviceId ? { deviceId: { exact: deviceId }, width: { ideal: 1280 }, height: { ideal: 720 } } : { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
+        video: deviceId ? { deviceId: { exact: deviceId } } : true,
         audio: false
       });
+      if (request !== generation.current) {
+        stream.getTracks().forEach(track => track.stop());
+        return false;
+      }
       streamRef.current = stream;
-      videoRef.current.srcObject = stream;
-      await videoRef.current.play();
+      const track = stream.getVideoTracks()[0];
+      track.onended = () => {
+        if (streamRef.current !== stream) return;
+        stopCamera();
+        setError('视频中断，请切换摄像头');
+      };
+      const video = videoRef.current;
+      video.srcObject = stream;
+      refreshDevices().catch(() => {});
+      const actual = track.getSettings().deviceId;
+      if (actual) setSelectedDevice(actual);
+      await Promise.race([video.play(), new Promise((_, reject) => {
+        deadline = setTimeout(() => reject(Error('未收到画面，请切换摄像头')), 7000);
+      })]);
+      if (request !== generation.current) return false;
       setCameraActive(true);
-      await refreshDevices();
-      frameRef.current = requestAnimationFrame(analyze);
+      if (actual) localStorage.setItem('postureCamera', actual);
+      const probe = document.createElement('canvas');
+      probe.width = 16;
+      probe.height = 12;
+      const ctx = probe.getContext('2d', {willReadFrequently:true});
+      let lastTime = -1, dark = 0, frozen = 0;
+      monitor.current = setInterval(() => {
+        if (streamRef.current !== stream) return;
+        frozen = video.currentTime === lastTime || video.readyState < 2 ? frozen+1 : 0;
+        lastTime = video.currentTime;
+        if (frozen >= 5) {
+          stopCamera();
+          setError('画面停滞，请切换摄像头');
+          return;
+        }
+        if (frozen || !ctx) return;
+        ctx.drawImage(video,0,0,16,12);
+        const pixels = ctx.getImageData(0,0,16,12).data;
+        dark = pixels.some((v,i)=>i%4!==3 && v>20) ? 0 : dark+1;
+        setSignal(dark>=3 ? '画面全黑，请检查遮挡或换设备' : '');
+      }, 800);
+      ensureModels().then(() => {
+        if (request === generation.current) frameRef.current = setTimeout(analyze,70);
+      }).catch(() => {
+        if (request !== generation.current) return;
+        setModelState('error');
+        setError('已有画面，识别模型加载失败');
+      });
       return true;
     } catch (caught) {
-      setModelState('error');
-      setError(caught?.message || '摄像头或体态模型无法启动');
+      if (request !== generation.current) return false;
+      stopCamera();
+      const messages = {
+        NotAllowedError:'请允许摄像头访问后重试',
+        NotFoundError:'找不到设备，请切换摄像头',
+        OverconstrainedError:'设备不可用，请切换摄像头',
+        AbortError:'连接中断，请重新开启',
+        NotReadableError:'摄像头可能被占用，请重试'
+      };
+      setError(messages[caught.name] || caught.message || '摄像头无法启动');
       return false;
+    } finally {
+      clearTimeout(deadline);
     }
   }, [analyze, ensureModels, refreshDevices, selectedDevice, stopCamera]);
 
   useEffect(() => {
-    refreshDevices().catch(() => {});
+    const refresh = () => refreshDevices().catch(() => {});
+    refresh();
+    navigator.mediaDevices?.addEventListener('devicechange',refresh);
     return () => {
-      cancelAnimationFrame(frameRef.current);
+      generation.current++;
+      clearInterval(monitor.current);
+      navigator.mediaDevices?.removeEventListener('devicechange',refresh);
+      clearTimeout(frameRef.current);
       streamRef.current?.getTracks().forEach((track) => track.stop());
       poseRef.current?.close();
       faceRef.current?.close();
@@ -213,7 +301,7 @@ export function useVisionTracking(onFrame) {
     setSelectedDevice,
     cameraActive,
     modelState,
-    error,
+    error: error || signal,
     startCamera,
     stopCamera,
     refreshDevices

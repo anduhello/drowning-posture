@@ -14,10 +14,12 @@ const mimeTypes = {
 function startLocalServer() {
   return new Promise((resolve, reject) => {
     const server = http.createServer((request, response) => {
-      const urlPath = decodeURIComponent((request.url || '/').split('?')[0]);
+      let urlPath;
+      try { urlPath = decodeURIComponent(request.url.split('?')[0]); }
+      catch { return response.writeHead(400).end(); }
       const relativePath = urlPath === '/' ? 'posture-monitor-dist/index.html' : urlPath.replace(/^\/+/, '');
       const filePath = path.resolve(siteRoot, relativePath);
-      if (!filePath.startsWith(siteRoot + path.sep)) {
+      if (!filePath.startsWith(path.join(siteRoot,'posture-monitor-dist') + path.sep) && filePath !== path.join(siteRoot,'project-posture.html') && filePath !== path.join(siteRoot,'assets','projects','posture-reward-face.png')) {
         response.writeHead(403).end('Forbidden');
         return;
       }
@@ -31,97 +33,62 @@ function startLocalServer() {
       });
     });
     server.once('error', reject);
-    server.listen(0, '127.0.0.1', () => resolve({ server, port: server.address().port }));
+    server.listen(process.env.POSTURE_QA ? 0 : 48761, '127.0.0.1', () => resolve({ server, port: server.address().port }));
   });
 }
 
-function createPetWindow(port, forceCompact = false) {
-  const qaMode = process.env.POSTURE_QA === '1';
-  const fullMode = !forceCompact && process.env.POSTURE_FULL === '1';
-  const display = screen.getPrimaryDisplay().workArea;
-  const width = fullMode ? Math.min(1440, display.width - 80) : 420;
-  const height = fullMode ? Math.min(960, display.height - 80) : 280;
-  const petWindow = new BrowserWindow({
-    width,
-    height,
-    x: fullMode ? display.x + Math.round((display.width - width) / 2) : display.x + display.width - width - 18,
-    y: fullMode ? display.y + Math.round((display.height - height) / 2) : display.y + display.height - height - 18,
-    title: '体态桌宠',
-    alwaysOnTop: !fullMode,
-    resizable: true,
-    minimizable: true,
-    maximizable: fullMode,
-    autoHideMenuBar: true,
-    backgroundColor: '#031321',
-    show: !qaMode,
-    webPreferences: {
-      contextIsolation: true,
-      sandbox: true,
-      preload: path.join(__dirname, 'preload.js')
-    }
+if (!app.requestSingleInstanceLock()) app.quit();
+else app.whenReady().then(async () => {
+  const qa = process.env.POSTURE_QA === '1';
+  const {port} = await startLocalServer();
+  const origin = 'http://127.0.0.1:' + port;
+  const local = wc => wc?.getURL().startsWith(origin + '/');
+  session.defaultSession.setPermissionRequestHandler((wc, permission, cb, details) =>
+    cb(local(wc) && permission === 'media' && !details.mediaTypes?.includes('audio')));
+  const win = new BrowserWindow({
+    show:false, autoHideMenuBar:true, backgroundColor:'#031321',
+    webPreferences:{preload:path.join(__dirname,'preload.js'),sandbox:true,contextIsolation:true,backgroundThrottling:false}
   });
-
-  if (!fullMode) petWindow.setAlwaysOnTop(true, 'floating');
-  petWindow.loadURL(`http://127.0.0.1:${port}/posture-monitor-dist/index.html?desktop=${qaMode || fullMode ? '0' : '1'}`);
-  petWindow.webContents.on('did-fail-load', (_event, code, description) => {
-    if (!qaMode) dialog.showErrorBox('体态桌宠无法打开', `${description}（${code}）`);
-  });
-  return petWindow;
-}
-
-app.whenReady().then(async () => {
-  session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
-    callback(permission === 'media');
-  });
-  const { port } = await startLocalServer();
-  let compactWindow = null;
-  const mainWindow = createPetWindow(port);
-  ipcMain.handle('posture:pin', (event) => {
-    if (compactWindow && !compactWindow.isDestroyed()) {
-      compactWindow.show();
-      compactWindow.focus();
-      return { ok: true, reused: true };
-    }
-    compactWindow = createPetWindow(port, true);
-    compactWindow.once('closed', () => {
-      compactWindow = null;
-      if (!app.isQuitting && !mainWindow.isDestroyed()) {
-        mainWindow.restore();
-        mainWindow.show();
-        mainWindow.focus();
-        mainWindow.webContents.send('posture:resume-camera');
-      }
-    });
-    compactWindow.webContents.once('did-finish-load', () => {
-      if (process.env.POSTURE_QA !== '1') compactWindow.show();
-      const sourceWindow = BrowserWindow.fromWebContents(event.sender);
-      if (sourceWindow && !sourceWindow.isDestroyed()) sourceWindow.minimize();
-    });
-    return { ok: true, reused: false };
-  });
-  ipcMain.handle('posture:restore', () => {
-    const target = compactWindow;
-    if (target && !target.isDestroyed()) setTimeout(() => {
-      if (!target.isDestroyed()) target.close();
-    }, 80);
-    return { ok: true };
-  });
-  if (process.env.POSTURE_QA === '1') mainWindow.webContents.once('did-finish-load', async () => {
-    if (process.env.POSTURE_FULL === '1') {
-      await mainWindow.webContents.executeJavaScript('window.postureDesktop.pin()');
-      await new Promise((resolve) => setTimeout(resolve, 500));
-      const pinCount = BrowserWindow.getAllWindows().length;
-      const pet = BrowserWindow.getAllWindows().find((window) => window !== mainWindow);
-      if (pet) await pet.webContents.executeJavaScript('window.postureDesktop.restore()');
-      await new Promise((resolve) => setTimeout(resolve, 400));
-      console.log(`POSTURE_DESKTOP_QA_OK pinWindows=${pinCount} restoredWindows=${BrowserWindow.getAllWindows().length} mainVisible=${mainWindow.isVisible()}`);
-      app.quit();
-      return;
-    }
-    console.log('POSTURE_DESKTOP_QA_OK');
-    app.quit();
-  });
-}).catch((error) => dialog.showErrorBox('体态桌宠启动失败', error?.message || String(error)));
-
-app.on('before-quit', () => { app.isQuitting = true; });
-app.on('window-all-closed', () => app.quit());
+  win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
+  win.webContents.on('will-navigate',(e,url)=>{if(!url.startsWith(origin+'/')) e.preventDefault();});
+  let large, small, compact;
+  function resize(pet) {
+    if (compact === pet) return {ok:true};
+    if (win.isMaximized()) win.unmaximize();
+    if (compact === true) small = win.getBounds();
+    if (compact === false) large = win.getBounds();
+    const a = (compact == null ? screen.getPrimaryDisplay() : screen.getDisplayMatching(win.getBounds())).workArea;
+    const width = Math.min(1440,a.width-40), height = Math.min(960,a.height-40);
+    win.setMinimumSize(0,0);
+    win.setAlwaysOnTop(pet, 'floating');
+    win.setMaximizable(!pet);
+    win.setBounds(pet ? small || {x:a.x+a.width-354,y:a.y+a.height-254,width:336,height:236}
+      : large || {x:a.x+Math.floor((a.width-width)/2),y:a.y+20,width,height});
+    win.setMinimumSize(pet?310:640,pet?220:500);
+    compact = pet;
+    return {ok:true};
+  }
+  app.on('second-instance',()=>{win.restore();win.show();win.focus();});
+  ipcMain.handle('posture:pin',()=>resize(true));
+  ipcMain.handle('posture:restore',()=>resize(false));
+  const startSmall = process.env.POSTURE_FULL !== '1';
+  resize(startSmall);
+  await win.loadURL(origin+'/posture-monitor-dist/index.html?desktop='+Number(startSmall));
+  if (!qa) return win.show();
+  await new Promise(resolve=>setTimeout(resolve,700));
+  const click = selector => win.webContents.executeJavaScript('document.querySelector('+JSON.stringify(selector)+').click()');
+  const pin = '.pet-actions button:last-child';
+  for(const selector of startSmall ? ['.pet-expand',pin] : [pin,'.pet-expand']) {
+    await click(selector);
+    await new Promise(resolve=>setTimeout(resolve,500));
+    const visible = await win.webContents.executeJavaScript('!!document.querySelector(".companion")');
+    console.log('pet',visible,'top',win.isAlwaysOnTop(),'size',win.getSize());
+    if(visible !== (selector === pin) || visible !== win.isAlwaysOnTop()) throw Error('mode mismatch');
+  }
+  app.quit();
+}).catch(error=>{
+  if(process.env.POSTURE_QA) console.error(error);
+  else dialog.showErrorBox('体态桌宠启动失败', error.message);
+  app.exit(1);
+});
+app.on('window-all-closed',()=>app.quit());

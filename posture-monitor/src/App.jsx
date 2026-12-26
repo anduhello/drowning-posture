@@ -1,3 +1,4 @@
+import { Appearance, DressingRoom, usePet } from './DressingRoom.jsx';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { distanceDescription, evaluatePosture } from './postureMath.js';
@@ -35,18 +36,53 @@ function Metric({ label, value, state = 'neutral' }) {
   return <div className={`metric metric-${state}`}><span>{label}</span><strong>{value}</strong></div>;
 }
 
-function MiniPet({ posture, game, onChest, statusLabel }) {
-  return (
-    <div className={`mini-pet ${posture.badness > 0.5 ? 'is-danger' : ''}`}>
-      <Suspense fallback={<div className="scene-loading">海面正在形成</div>}><OceanScene badness={posture.badness} score={posture.score} nose={posture.nose} boatSkin={game.boatSkin} placedItems={game.placedItems} compact /></Suspense>
-      <div className="mini-status"><span>{statusLabel || (posture.badness > 0.5 ? '溺水中' : '平稳航行')}</span><strong>{posture.detected ? Math.round(posture.score) : '--'}</strong></div>
-      <button type="button" onClick={onChest} disabled={game.chests < 1}>宝箱 {game.chests}</button>
+import './pet.css';
+const art = name => new URL(import.meta.env.BASE_URL+'paper-tide/sprites-512/'+name+'.png',document.baseURI).href;
+const icons = ['fish-sun','jellyfish','coral-branch','seaweed-kelp','rock-big','shell'];
+const gift = id => art(icons[REWARDS.findIndex(r=>r.id===id)]);
+const tips = {'低头或颈部缩短':'轻轻抬头，看向前方','头部前伸或靠屏幕过近':'试着往后坐一点','双肩不平衡':'放松双肩，慢慢回正','头部侧倾':'把头轻轻摆正'};
+
+function Companion({skin, dress, game, status, posture, vision, baseline, calibrate, toggle, busy, expand, openChest, reward, eyeBreak, dismiss, note}) {
+  const [touch,setTouch] = useState(0);
+  useEffect(()=>{
+    if(!touch) return;
+    const t=setTimeout(()=>setTouch(0),1800);
+    return ()=>clearTimeout(t);
+  },[touch]);
+  const danger = status.tone==='danger';
+  const message = reward ? '发现了'+reward.name : eyeBreak ? '看看远处，休息 20 秒' :
+    vision.error ? (vision.error.length<19 ? vision.error : '连接失败，展开查看详情') : busy ? '正在准备摄像头…' :
+    !vision.cameraActive ? '准备好就一起出发吧' : vision.modelState==='loading' ? '已连接，载入识别模型…' : !posture.detected ? '让我看看你的脸和双肩' :
+    !baseline ? '坐舒服了，点一下校准' : danger ? tips[posture.reasons[0]] || '慢慢回到校准时的坐姿' :
+    note || (touch ? '咕噜！我在这里' : status.label);
+  const left = 300-game.goodSeconds%300;
+  return <section className={'companion '+status.tone}>
+    <header><button className="pet-dress" title="更换桌宠" onClick={dress}>换装</button><span role="status">{message}</span><button className="pet-expand" onClick={expand}>展开</button></header>
+    <div className="lagoon">
+      <img className="frond" src={art('seaweed-bush')} alt=""/>
+      <img className="reef" src={art('coral-branch')} alt=""/>
+      <img className="foam" src={art('bubbles')} alt=""/>
+      <button className={'buddy '+(touch || note ? 'jump':'')} aria-label="逗逗桌宠" onClick={()=>setTouch(Date.now())}
+        style={{left: (50+Math.max(-20,Math.min(20,(.5-posture.nose.x)*75)))+'%'}}>
+        {reward ? <img src={gift(reward.id)} alt=""/> :
+          <Appearance asset={(danger && skin.alert) || skin.normal} fallback={art(danger?'fish-coral':'fish-sun')}/>}
+      </button>
+      <button className="loot" disabled={!game.chests || !!reward || eyeBreak} onClick={openChest} aria-label={'开启宝箱 '+game.chests}>
+        <img src={art('treasure-chest')} alt=""/><b>× {game.chests}</b>
+      </button>
+      {vision.cameraActive && baseline && posture.detected && <strong>{Math.round(posture.score)}</strong>}
     </div>
-  );
+    <footer>
+      <div>下个宝箱 · {Math.floor(left/60)}:{String(left%60).padStart(2,'0')}<progress max="300" value={300-left}/></div>
+      {reward || eyeBreak ? <button onClick={dismiss}>{reward?'收下':'休息好了'}</button> :
+        vision.cameraActive && <button onClick={calibrate} disabled={!posture.detected}>{baseline?'重校':'校准'}</button>}
+      <button disabled={busy} onClick={toggle}>{vision.cameraActive?'暂停':'开启摄像头'}</button>
+    </footer>
+  </section>;
 }
 
 export default function App() {
-  const nativeMode = new URLSearchParams(window.location.search).get('desktop') === '1';
+  const [nativeMode,setNativeMode] = useState(()=>new URLSearchParams(location.search).get('desktop')==='1');
   const [game, setGame] = useState(readGame);
   const [baseline, setBaseline] = useState(() => {
     try { return JSON.parse(localStorage.getItem('drowningPostureBaseline') || 'null'); }
@@ -54,7 +90,6 @@ export default function App() {
   });
   const [liveMetrics, setLiveMetrics] = useState(null);
   const [posture, setPosture] = useState({ score: 100, badness: 0, reasons: [], nose: { x: 0.5, y: 0.35 }, detected: false });
-  const [sessionActive, setSessionActive] = useState(false);
   const [inventoryOpen, setInventoryOpen] = useState(false);
   const [placementItem, setPlacementItem] = useState(null);
   const [reward, setReward] = useState(null);
@@ -67,9 +102,12 @@ export default function App() {
   const lastBlinkRef = useRef(0);
 
   const handleVisionFrame = useCallback(({ metrics, blink }) => {
+    fresh.current=performance.now();
     setLiveMetrics(metrics);
     if (!metrics) {
-      setPosture((current) => ({ ...current, detected: false, reasons: ['请让脸部与双肩完整进入画面'] }));
+      badSinceRef.current=0;
+      smoothScoreRef.current=100;
+      setPosture((current) => ({ ...current, score:100, badness:0, nose:{x:.5,y:.35}, detected: false, reasons: ['请让脸部与双肩完整进入画面'] }));
       return;
     }
     const evaluated = evaluatePosture(metrics, baseline);
@@ -89,13 +127,13 @@ export default function App() {
       nose: metrics.nose,
       detected: true
     });
-    if (blink && now - lastBlinkRef.current > 500) {
+    if (baseline && blink && now - lastBlinkRef.current > 500) {
       lastBlinkRef.current = now;
       setGame((current) => {
         const next = { ...current, blinkCount: current.blinkCount + 1 };
         if (Math.random() < 0.22) {
           const blinkReward = REWARDS[Math.floor(Math.random() * 4)];
-          next.inventory = [...current.inventory, blinkReward.id];
+          if (!current.inventory.includes(blinkReward.id)) next.inventory = [...current.inventory, blinkReward.id];
         }
         return next;
       });
@@ -108,46 +146,60 @@ export default function App() {
     localStorage.setItem('drowningPostureGameV2', JSON.stringify(game));
   }, [game]);
 
-  useEffect(() => {
-    if (!sessionActive) return undefined;
-    const timer = window.setInterval(() => {
-      setGame((current) => {
-        const good = posture.detected && posture.score >= 76;
-        const previousChestStep = Math.floor(current.goodSeconds / 300);
-        const goodSeconds = current.goodSeconds + (good ? 1 : 0);
-        const nextChestStep = Math.floor(goodSeconds / 300);
-        return {
-          ...current,
-          playSeconds: current.playSeconds + 1,
-          goodSeconds,
-          progress: Math.min(100, (goodSeconds % 300) / 3),
-          chests: current.chests + Math.max(0, nextChestStep - previousChestStep)
-        };
+  const [busy,setBusy] = useState(false);
+  const [note,setNote] = useState('');
+  const hadWarning = useRef(false);
+  const active = !!(baseline && vision.cameraActive && posture.detected);
+  const good = active && posture.score >= 76;
+  const fresh = useRef(0);
+  useEffect(()=>{
+    if (!active) { hadWarning.current=false; setNote(''); return; }
+    if (posture.badness > .5) hadWarning.current=true;
+    if (good && hadWarning.current) {
+      hadWarning.current=false;
+      setNote('回到水面啦，继续航行！');
+    }
+  },[active,good,posture.badness]);
+  useEffect(()=>{
+    if(!note) return;
+    const timer=setTimeout(()=>setNote(''),3500);
+    return ()=>clearTimeout(timer);
+  },[note]);
+  const isGood=useRef(false);
+  useEffect(()=>{isGood.current=good;},[good]);
+  useEffect(()=>{
+    if(!active || eyeBreak) return;
+    const timer=setInterval(()=>{
+      if(performance.now()-fresh.current>1600) return;
+      const good=isGood.current;
+      setGame(current=>{
+        const seconds=current.goodSeconds+Number(good);
+        return {...current,playSeconds:current.playSeconds+1,goodSeconds:seconds,
+          progress:(seconds%300)/3,chests:current.chests+Number(good && seconds%300===0)};
       });
-      setEyeSeconds((seconds) => {
-        if (seconds <= 1) {
-          setEyeBreak(true);
-          return 20 * 60;
-        }
-        return seconds - 1;
-      });
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [posture.detected, posture.score, sessionActive]);
-
-  useEffect(() => {
-    if (!nativeMode) return;
-    const timer = window.setTimeout(() => vision.startCamera().then((started) => setSessionActive(started)), 500);
-    return () => window.clearTimeout(timer);
-  }, [nativeMode]);
-
-  useEffect(() => {
-    if (nativeMode || !window.postureDesktop?.onResume) return undefined;
-    return window.postureDesktop.onResume(() => {
-      setPinState('idle');
-      window.setTimeout(() => vision.startCamera().then((started) => setSessionActive(started)), 350);
-    });
-  }, [nativeMode, vision.startCamera]);
+      setEyeSeconds(s=>Math.max(0,s-1));
+    },1000);
+    return ()=>clearInterval(timer);
+  },[active,eyeBreak]);
+  useEffect(()=>{
+    if(eyeSeconds===0) {setEyeBreak(true);setEyeSeconds(1200);}
+  },[eyeSeconds]);
+  useEffect(()=>{
+    if(game.goodSeconds && good && game.goodSeconds%60===0)
+      setNote(game.goodSeconds%300===0?'宝箱到了，点开看看！':'又攒了 1 分钟，真稳！');
+  },[game.goodSeconds]);
+  async function switchDevice(event) {
+    const id = event.target.value;
+    vision.setSelectedDevice(id);
+    if (!vision.cameraActive) return;
+    setBusy(true);
+    try { await vision.startCamera(id); } finally { setBusy(false); }
+  }
+  async function toggle(){
+    if(vision.cameraActive) {vision.stopCamera();return;}
+    setBusy(true);
+    try {await vision.startCamera();} finally {setBusy(false);}
+  }
 
   const status = useMemo(() => {
     if (!vision.cameraActive) return { label: '等待摄像头', tone: 'idle' };
@@ -165,18 +217,16 @@ export default function App() {
     localStorage.setItem('drowningPostureBaseline', JSON.stringify(nextBaseline));
     smoothScoreRef.current = 100;
     badSinceRef.current = 0;
-    setSessionActive(true);
+    setNote('校准完成，出发！');
   }, [liveMetrics]);
 
   const openChest = useCallback(() => {
-    setGame((current) => {
-      if (current.chests < 1) return current;
+    if (!game.chests) return;
       const pool = REWARDS.flatMap((item) => item.rarity === '常见' ? [item, item, item] : item.rarity === '稀有' ? [item, item] : [item]);
       const found = pool[Math.floor(Math.random() * pool.length)];
       setReward(found);
-      return { ...current, chests: current.chests - 1, inventory: [...current.inventory, found.id] };
-    });
-  }, []);
+      setGame(current=>({ ...current, chests: current.chests - 1, inventory: [...current.inventory, found.id] }));
+  }, [game.chests]);
 
   const choosePlacement = useCallback((id) => {
     setGame((current) => ({ ...current, placedItems: current.placedItems.filter((item) => item.id !== id) }));
@@ -189,72 +239,64 @@ export default function App() {
     setPlacementItem(null);
   }, []);
 
-  const openDesktopPet = useCallback(async () => {
+  async function openDesktopPet(){
     setPinState('opening');
-    if (window.postureDesktop?.pin) {
-      try {
-        vision.stopCamera();
-        setSessionActive(false);
-        await new Promise((resolve) => window.setTimeout(resolve, 300));
-        const result = await window.postureDesktop.pin();
-        if (result?.ok) {
-          setPinState('opened');
-          return;
-        }
-      } catch {
-        setPinState('error');
-        vision.startCamera().then((started) => setSessionActive(started));
-        return;
+    try {
+      if(window.postureDesktop) {
+        await window.postureDesktop.pin();
+        setNativeMode(true);
+      } else {
+        const pip=window.documentPictureInPicture
+          ? await window.documentPictureInPicture.requestWindow({width:336,height:206})
+          : window.open('','posture-pet','popup=yes,width=336,height=206');
+        if(!pip) throw Error('popup');
+        document.querySelectorAll('link[rel="stylesheet"],style').forEach(el=>pip.document.head.append(el.cloneNode(true)));
+        pip.document.body.className='pip-body';
+        setPipBody(pip.document.body);
+        pip.addEventListener('pagehide',()=>{setPipBody(null);setPinState('idle');},{once:true});
       }
-    }
-    if ('documentPictureInPicture' in window) {
-      const pip = await window.documentPictureInPicture.requestWindow({ width: 430, height: 290 });
-      document.querySelectorAll('link[rel="stylesheet"]').forEach((source) => {
-        const link = pip.document.createElement('link');
-        link.rel = 'stylesheet';
-        link.href = source.href;
-        pip.document.head.append(link);
-      });
-      pip.document.body.className = 'pip-body';
-      setPipBody(pip.document.body);
-      pip.addEventListener('pagehide', () => setPipBody(null), { once: true });
       setPinState('opened');
-    } else {
-      const popup = window.open(`${window.location.href.split('?')[0]}?desktop=1`, 'posture-pet', 'popup=yes,width=430,height=290');
-      setPinState(popup ? 'opened' : 'error');
-    }
-  }, [vision]);
+    } catch {setPinState('error');}
+  }
+  async function expand(){
+    if(pipBody) return pipBody.ownerDocument.defaultView.close();
+    await window.postureDesktop?.restore();
+    setNativeMode(false);
+    setPinState('idle');
+  }
+  const [skin,saveSkin]=usePet();
+  const [dressing,setDressing]=useState(false);
+  async function dress(){
+    if(nativeMode)await expand();
+    if(pipBody)window.focus();
+    setDressing(nativeMode && window.postureDesktop ? 'pet' : 'full');
+  }
+  function finishDress(){
+    setDressing(false);
+    if(dressing==='pet') openDesktopPet();
+  }
+  const pet = <Companion skin={skin} dress={dress} {...{game,status,vision,posture,baseline,calibrate,toggle,busy,expand,openChest,reward,eyeBreak,note}}
+    dismiss={()=>reward ? setReward(null) : setEyeBreak(false)}/>;
 
   const unlockedBoats = BOATS.map((boat) => ({ ...boat, unlocked: game.playSeconds >= boat.unlockAt }));
   const uniqueInventory = [...new Set(game.inventory)];
   const minutes = Math.floor(game.playSeconds / 60);
   const eyeClock = `${String(Math.floor(eyeSeconds / 60)).padStart(2, '0')}:${String(eyeSeconds % 60).padStart(2, '0')}`;
 
-  if (nativeMode) {
-    return (
-      <div className="native-app">
-        <video ref={vision.videoRef} muted playsInline autoPlay />
-        <canvas ref={vision.overlayRef} />
-        <MiniPet posture={posture} game={game} onChest={openChest} statusLabel={status.label} />
-        <div className={`native-led tone-${status.tone}`}>{status.label}</div>
-        <button className="native-restore" type="button" onClick={() => window.postureDesktop?.restore?.()}>返回完整界面</button>
-        <button className="native-calibrate" type="button" onClick={() => vision.cameraActive ? calibrate() : vision.startCamera().then((started) => setSessionActive(started))} disabled={vision.cameraActive && !liveMetrics}>{vision.cameraActive ? baseline ? '重新校准' : '校准' : '重试摄像头'}</button>
-        {vision.error ? <div className="native-error">摄像头未连接，请点击重试</div> : null}
-      </div>
-    );
-  }
-
-  return (
-    <main className={`app-shell tone-${status.tone}`}>
+  return <>
+    {dressing && <DressingRoom skin={skin} save={saveSkin} art={art} close={finishDress}/>}
+    {nativeMode && pet}
+    <main hidden={nativeMode} className={`app-shell tone-${status.tone}`}>
       <header className="topbar">
         <a href="../project-posture.html">← 返回项目说明</a>
         <strong>溺水请注意</strong>
-        <button type="button" onClick={openDesktopPet} disabled={pinState === 'opening'}>{pinState === 'opening' ? '正在固定…' : pinState === 'opened' ? '已固定到右下角' : pinState === 'error' ? '固定失败，请重试' : '固定到桌面右下角'}</button>
+        <div className="pet-actions"><button onClick={dress}>更换桌宠</button>
+        <button type="button" onClick={openDesktopPet} disabled={!!pipBody || pinState === 'opening'}>{pinState === 'opening' ? '正在固定…' : pinState === 'opened' ? '已固定到右下角' : pinState === 'error' ? '固定失败，请重试' : '固定到桌面右下角'}</button></div>
       </header>
 
       <section className="intro">
         <div><h1>体态监视器</h1><p>面部、颈部与肩线的实时体态监测，让小船替身体发出信号。</p></div>
-        <div className="session-meta"><span>本次航行</span><strong>{minutes} 分钟</strong><span>护眼提醒 {eyeClock}</span></div>
+        <div className="session-meta"><span>累计航行</span><strong>{minutes} 分钟</strong><span>护眼提醒 {eyeClock}</span></div>
       </section>
 
       <section className="monitor-grid">
@@ -266,22 +308,22 @@ export default function App() {
           <div className="camera-preview">
             <video ref={vision.videoRef} muted playsInline autoPlay />
             <canvas ref={vision.overlayRef} />
-            <div className="camera-copy"><strong>{posture.detected ? '头肩追踪中' : '让头部与双肩进入画面'}</strong><span>画面只在当前设备处理</span></div>
+            <div className="camera-copy"><strong>{vision.error || (busy ? '正在连接…' : !vision.cameraActive ? '请启用摄像头' : vision.modelState === 'loading' ? '已连接，载入识别模型…' : posture.detected ? '头肩追踪中' : '让头部与双肩进入画面')}</strong><span>画面只在当前设备处理</span></div>
           </div>
           <div className="camera-actions">
-            <select value={vision.selectedDevice} onChange={(event) => vision.setSelectedDevice(event.target.value)} aria-label="选择摄像头">
+            <select value={vision.selectedDevice} onChange={switchDevice} disabled={busy} aria-label="选择摄像头">
               <option value="">默认摄像头</option>
               {vision.devices.map((device, index) => <option key={device.deviceId || index} value={device.deviceId}>{device.label || `摄像头 ${index + 1}`}</option>)}
             </select>
-            <button type="button" onClick={() => vision.cameraActive ? vision.stopCamera() : vision.startCamera()}>{vision.cameraActive ? '关闭摄像头' : vision.modelState === 'loading' ? '载入体态模型' : '启用摄像头'}</button>
+            <button type="button" onClick={toggle} disabled={busy}>{vision.cameraActive ? '关闭摄像头' : busy ? '连接摄像头…' : '启用摄像头'}</button>
           </div>
         </div>
 
         <div className="ocean-stage">
-          <Suspense fallback={<div className="scene-loading">海面正在形成</div>}><OceanScene badness={posture.badness} score={posture.score} nose={posture.nose} boatSkin={game.boatSkin} placedItems={game.placedItems} placementItem={placementItem} onPlace={placeItem} /></Suspense>
+          {!nativeMode && <Suspense fallback={<div className="scene-loading">海面正在形成</div>}><OceanScene badness={posture.badness} score={posture.score} nose={posture.nose} boatSkin={game.boatSkin} placedItems={game.placedItems} placementItem={placementItem} onPlace={placeItem} /></Suspense>}
           <div className={`drowning-vignette ${posture.badness > 0.45 ? 'visible' : ''}`} />
           <div className="ocean-score"><span>体态安全度</span><strong>{baseline ? Math.round(posture.score) : '--'}</strong></div>
-          <div className="ocean-message"><i /><strong>{status.label}</strong><span>{posture.reasons[0] || '小船正在安全水位线上航行'}</span></div>
+          <div className="ocean-message"><i /><strong>{status.label}</strong><span>{(status.tone==="safe" && note) || posture.reasons[0] || '小船正在安全水位线上航行'}</span></div>
           <button className="chest-button" type="button" onClick={openChest} disabled={game.chests < 1}>金鱼宝箱 × {game.chests}</button>
           {placementItem ? <div className="placement-hint">点击海底，放置 {REWARDS.find((item) => item.id === placementItem)?.name}</div> : null}
         </div>
@@ -306,9 +348,9 @@ export default function App() {
       </section>
 
       {inventoryOpen ? <div className="modal-backdrop" role="presentation" onMouseDown={() => setInventoryOpen(false)}><section className="inventory-modal" role="dialog" aria-modal="true" onMouseDown={(event) => event.stopPropagation()}><header><div><span>水底背包</span><h2>选择后，点击海底放置</h2></div><button type="button" onClick={() => setInventoryOpen(false)}>关闭</button></header><div className="inventory-grid">{uniqueInventory.length ? uniqueInventory.map((id) => { const item = REWARDS.find((entry) => entry.id === id); const active = game.placedItems.some((entry) => entry.id === id); return <button type="button" key={id} className={active ? 'placed' : ''} onClick={() => choosePlacement(id)}><i>{item.type}</i><strong>{item.name}</strong><span>{active ? '重新选择位置' : '选择并自由放置'}</span></button>; }) : <p>背包还是空的。保持好体态或眨眨眼，等待第一份生态礼物。</p>}</div></section></div> : null}
-      {reward ? <div className="modal-backdrop"><section className="reward-modal" role="dialog" aria-modal="true"><img src="../assets/projects/posture-reward-face.png" alt="点阵海洋守护灵" /><span>{reward.rarity}生态奖励</span><h2>发现 {reward.name}</h2><p>它已经放进水底背包，可以自由布置。</p><button type="button" onClick={() => setReward(null)}>收下礼物</button></section></div> : null}
+      {reward ? <div className="modal-backdrop"><section className="reward-modal" role="dialog" aria-modal="true"><img src={gift(reward.id)} alt={reward.name} /><span>{reward.rarity}生态奖励</span><h2>发现 {reward.name}</h2><p>它已经放进水底背包，可以自由布置。</p><button type="button" onClick={() => setReward(null)}>收下礼物</button></section></div> : null}
       {eyeBreak ? <div className="eye-break"><div><span>护眼时间</span><h2>把视线交给远方 20 秒</h2><p>眨眨眼，看看窗外最远的一处。你的航行进度已经安全保存。</p><button type="button" onClick={() => setEyeBreak(false)}>我已经休息好了</button></div></div> : null}
-      {pipBody ? createPortal(<MiniPet posture={posture} game={game} onChest={openChest} statusLabel={status.label} />, pipBody) : null}
     </main>
-  );
+    {pipBody && createPortal(pet,pipBody)}
+  </>;
 }
