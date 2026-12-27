@@ -1,6 +1,31 @@
-# 溺水请注意 · Drowning Posture
+<p align="center">
+  <img src="docs/readme/banner.svg" width="100%" alt="溺水请注意 Drowning Posture：一只会提醒你抬头的桌面小鱼">
+</p>
 
-**一只会提醒你抬头的桌面小鱼。** 写代码、画图或看文档时，把「小潮」放在屏幕角落。摄像头在本机追踪头部和双肩，持续低头时，金鱼会变红、下沉，告诉你该怎么调整。
+<p align="center">
+  <img src="https://img.shields.io/badge/React-19-0e7c86?style=flat-square&logo=react&logoColor=white" alt="React">
+  <img src="https://img.shields.io/badge/MediaPipe-本地追踪-07303e?style=flat-square" alt="MediaPipe">
+  <img src="https://img.shields.io/badge/Three.js-水族箱-07303e?style=flat-square&logo=threedotjs&logoColor=white" alt="Three.js">
+  <img src="https://img.shields.io/badge/Electron-桌面小窗-07303e?style=flat-square&logo=electron&logoColor=white" alt="Electron">
+  <img src="https://img.shields.io/badge/隐私-画面不上传-2a9d6e?style=flat-square" alt="画面不上传">
+</p>
+
+<h3 align="center">写代码、画图或看文档时，把「小潮」放在屏幕角落——<br>你一低头，它就开始溺水。</h3>
+
+<p align="center">
+摄像头在本机追踪头部和双肩。持续低头时，金鱼变红、下沉，并告诉你该怎么调整；<br>
+坐回校准时的位置，它会重新浮回水面。提醒被做成了一场小小的航行，而不是一条弹窗。
+</p>
+
+<p align="center">
+  <a href="#把小潮放到桌面上"><b>体验桌宠</b></a> ·
+  <a href="#给小潮换装">更换形象</a> ·
+  <a href="#布置自己的海底">收集奖励</a> ·
+  <a href="#技术栈">技术栈</a> ·
+  <a href="#本地启动">安装运行</a>
+</p>
+
+<p align="center"><img src="docs/readme/demo-flow.svg" width="100%" alt="坐姿状态演示：平稳航行、低头下沉、坐直浮起"></p>
 
 <p align="center">
   <img src="docs/demo/pet.gif" width="504" alt="小潮平稳游动，低头后变成红鱼并提示轻轻抬头，坐直后回到水面">
@@ -9,7 +34,7 @@
 
 > 动图使用模拟坐姿数据驱动实际桌宠界面。截图使用示例存档，摄像头处于关闭状态。
 
-[体验桌宠](#把小潮放到桌面上) · [更换形象](#给小潮换装) · [收集奖励](#布置自己的海底) · [安装运行](#本地启动)
+<p align="center"><img src="docs/readme/features.svg" width="100%" alt="功能卡片：本地视觉追踪、桌面小窗、换装与模型、海底养成"></p>
 
 ## 把小潮放到桌面上
 
@@ -64,6 +89,18 @@
 护眼倒计时结束后，小潮会提醒你望向远处 20 秒。休息后点击「我已经休息好了」继续航行。
 
 <p align="center"><img src="docs/demo/rest.jpg" width="530" alt="护眼时间到，眨眨眼，看看窗外最远的一处"></p>
+
+## 技术栈
+
+<p align="center"><img src="docs/readme/architecture.svg" width="100%" alt="工作原理：摄像头、MediaPipe、React 与 Three.js、Electron"></p>
+
+| 层 | 技术 | 负责什么 |
+| --- | --- | --- |
+| 视觉追踪 | MediaPipe Tasks Vision | 在本机追踪头部与双肩关键点，与校准坐姿比较 |
+| 网页界面 | React + Vite | 小窗与完整窗口、实时分析、背包与奖励状态 |
+| 水族箱场景 | Three.js | 小船水位、GLB 船模与水下生态布置 |
+| 桌面端 | Electron | 置顶小窗与本地 HTTP 服务（48761 端口） |
+| 素材 | Blender 源文件 · Paper Tide 纸艺精灵 | 三艘船模型与六种生态奖励插图 |
 
 ## 本地启动
 

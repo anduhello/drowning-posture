@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="340" viewBox="0 0 1200 340" role="img" aria-label="技术架构">
+<rect width="1200" height="340" rx="24" fill="#07303e"/>
+<text x="56" y="60" font-family="'PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="28" font-weight="700" fill="#ffffff">工作原理</text>
+<g font-family="'PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif">
+<g><rect x="56" y="100" width="240" height="150" rx="18" fill="#0a4a5c"/><text x="84" y="146" font-size="22" font-weight="700" fill="#fff">摄像头</text><text x="84" y="182" font-size="17" fill="#bfe6df">脸与双肩入镜</text><text x="84" y="210" font-size="17" fill="#bfe6df">帧不上传</text></g>
+<g><rect x="356" y="100" width="240" height="150" rx="18" fill="#0a4a5c"/><text x="384" y="146" font-size="22" font-weight="700" fill="#fff">MediaPipe</text><text x="384" y="182" font-size="17" fill="#bfe6df">头部 / 双肩关键点</text><text x="384" y="210" font-size="17" fill="#bfe6df">与校准坐姿比较</text></g>
+<g><rect x="656" y="100" width="240" height="150" rx="18" fill="#0a4a5c"/><text x="684" y="146" font-size="22" font-weight="700" fill="#fff">React + Three.js</text><text x="684" y="182" font-size="17" fill="#bfe6df">水族箱与小船水位</text><text x="684" y="210" font-size="17" fill="#bfe6df">奖励与背包状态</text></g>
+<g><rect x="956" y="100" width="188" height="150" rx="18" fill="#ffd166"/><text x="984" y="146" font-size="22" font-weight="700" fill="#07303e">Electron</text><text x="984" y="182" font-size="17" fill="#5b4a1e">置顶桌面小窗</text><text x="984" y="210" font-size="17" fill="#5b4a1e">本地 HTTP 服务</text></g>
+</g>
+<g fill="#9fe8dd"><path d="M308 168 l34 10 -34 10z"/><path d="M608 168 l34 10 -34 10z"/><path d="M908 168 l34 10 -34 10z"/></g>
+<text x="56" y="300" font-family="'PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="17" fill="#9fc9c2">校准与游戏进度保存在本地存储 · 这是坐姿提醒与交互作品，不是医疗诊断工具</text>
+</svg>
