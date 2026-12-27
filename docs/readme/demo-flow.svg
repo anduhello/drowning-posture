@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="460" viewBox="0 0 1200 460" role="img" aria-label="坐姿状态演示：平稳航行、低头下沉、坐直浮起">
+<defs><linearGradient id="w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0e7c86"/><stop offset="1" stop-color="#062a38"/></linearGradient>
+<linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd166"/><stop offset="1" stop-color="#f4842c"/></linearGradient></defs>
+<rect width="1200" height="460" rx="24" fill="#f7fbf9"/>
+<text x="60" y="62" font-family="'PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="30" font-weight="700" fill="#07303e">它是怎么提醒你的</text>
+<text x="60" y="96" font-family="'PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="18" fill="#5b7a80">摄像头在本机追踪头部与双肩，坐姿状态直接变成水位变化</text>
+<g>
+<rect x="60" y="126" width="336" height="268" rx="20" fill="url(#w)"/>
+<rect x="432" y="126" width="336" height="268" rx="20" fill="url(#w)"/>
+<rect x="804" y="126" width="336" height="268" rx="20" fill="url(#w)"/>
+</g>
+<g stroke="#bff3ec" stroke-opacity=".5" fill="none" stroke-width="2">
+<path d="M60 220 Q144 200 228 220 T396 220"/><path d="M432 220 Q516 200 600 220 T768 220"/><path d="M804 220 Q888 200 972 220 T1140 220"/>
+</g>
+<!-- panel1 boat on surface -->
+<g><animateTransform attributeName="transform" type="translate" dur="4s" repeatCount="indefinite" values="0 0;0 -7;0 0"/>
+<path d="M150 204 L306 204 L276 240 L180 240Z" fill="#f4ead8"/><path d="M150 204 L306 204 L296 218 L160 218Z" fill="#e4572e"/>
+<rect x="224" y="150" width="5" height="54" fill="#f4ead8"/><path d="M229 152 L268 200 L229 200Z" fill="#fff7e6"/></g>
+<!-- panel2 sinking red fish -->
+<g><animateTransform attributeName="transform" type="translate" dur="4s" repeatCount="indefinite" values="0 -34;0 26;0 -34"/>
+<path d="M168 300 Q228 250 262 300 Q228 350 168 300Z" fill="url(#g)" transform="translate(372 0)"/>
+<path d="M172 300 L122 262 Q136 300 122 338Z" fill="#f4842c" transform="translate(372 0)"/>
+<circle cx="232" cy="290" r="6" fill="#062a38" transform="translate(372 0)"/></g>
+<g fill="#dffaf4"><circle cx="560" cy="330" r="6"><animate attributeName="cy" dur="3s" repeatCount="indefinite" values="350;240"/><animate attributeName="opacity" dur="3s" repeatCount="indefinite" values="0;.9;0"/></circle>
+<circle cx="640" cy="330" r="4"><animate attributeName="cy" dur="4s" begin="-1.5s" repeatCount="indefinite" values="360;230"/><animate attributeName="opacity" dur="4s" begin="-1.5s" repeatCount="indefinite" values="0;.8;0"/></circle></g>
+<!-- panel3 rising -->
+<g><animateTransform attributeName="transform" type="translate" dur="4s" repeatCount="indefinite" values="0 30;0 -16;0 30"/>
+<path d="M940 300 Q1000 250 1034 300 Q1000 350 940 300Z" fill="url(#g)"/>
+<path d="M944 300 L894 262 Q908 300 894 338Z" fill="#f4842c"/>
+<circle cx="1004" cy="290" r="6" fill="#062a38"/></g>
+<g font-family="'PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif" text-anchor="middle">
+<text x="228" y="362" font-size="22" font-weight="700" fill="#ffffff">平稳航行</text>
+<text x="228" y="388" font-size="16" fill="#bfe6df">保持校准时的坐姿</text>
+<text x="600" y="362" font-size="22" font-weight="700" fill="#ffd166">轻轻抬头，看向前方</text>
+<text x="600" y="388" font-size="16" fill="#bfe6df">持续低头，小鱼变红下沉</text>
+<text x="972" y="362" font-size="22" font-weight="700" fill="#ffffff">回到水面啦</text>
+<text x="972" y="388" font-size="16" fill="#bfe6df">坐回原位，重新浮起</text>
+</g>
+<g fill="#0e7c86"><path d="M404 252 l18 10 -18 10z"/><path d="M776 252 l18 10 -18 10z"/></g>
+</svg>

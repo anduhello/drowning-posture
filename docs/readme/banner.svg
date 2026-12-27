@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="420" viewBox="0 0 1200 420" role="img" aria-label="溺水请注意 Drowning Posture">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#062a38"/><stop offset=".55" stop-color="#0a4a5c"/><stop offset="1" stop-color="#0e7c86"/></linearGradient>
+<linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd166"/><stop offset="1" stop-color="#f4842c"/></linearGradient>
+<radialGradient id="glow"><stop offset="0" stop-color="#bff3ec" stop-opacity=".55"/><stop offset="1" stop-color="#bff3ec" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="1200" height="420" rx="28" fill="url(#bg)"/>
+<circle cx="980" cy="90" r="260" fill="url(#glow)"/><circle cx="120" cy="380" r="220" fill="url(#glow)" opacity=".6"/>
+<g fill="none" stroke="#9fe8dd" stroke-opacity=".35" stroke-width="2">
+<path d="M0 330 Q150 300 300 330 T600 330 T900 330 T1200 330"><animate attributeName="d" dur="7s" repeatCount="indefinite" values="M0 330 Q150 300 300 330 T600 330 T900 330 T1200 330;M0 330 Q150 360 300 330 T600 330 T900 330 T1200 330;M0 330 Q150 300 300 330 T600 330 T900 330 T1200 330"/></path>
+<path d="M0 368 Q150 342 300 368 T600 368 T900 368 T1200 368" stroke-opacity=".22"><animate attributeName="d" dur="9s" repeatCount="indefinite" values="M0 368 Q150 342 300 368 T600 368 T900 368 T1200 368;M0 368 Q150 392 300 368 T600 368 T900 368 T1200 368;M0 368 Q150 342 300 368 T600 368 T900 368 T1200 368"/></path>
+</g>
+<g fill="#dffaf4">
+<circle cx="760" cy="330" r="7" opacity=".8"><animate attributeName="cy" dur="5s" repeatCount="indefinite" values="350;120"/><animate attributeName="opacity" dur="5s" repeatCount="indefinite" values="0;.9;0"/></circle>
+<circle cx="820" cy="330" r="5" opacity=".7"><animate attributeName="cy" dur="6.5s" begin="-2s" repeatCount="indefinite" values="360;90"/><animate attributeName="opacity" dur="6.5s" begin="-2s" repeatCount="indefinite" values="0;.8;0"/></circle>
+<circle cx="1060" cy="330" r="9" opacity=".6"><animate attributeName="cy" dur="7.5s" begin="-4s" repeatCount="indefinite" values="370;70"/><animate attributeName="opacity" dur="7.5s" begin="-4s" repeatCount="indefinite" values="0;.7;0"/></circle>
+<circle cx="690" cy="330" r="4" opacity=".7"><animate attributeName="cy" dur="4.5s" begin="-1s" repeatCount="indefinite" values="340;150"/><animate attributeName="opacity" dur="4.5s" begin="-1s" repeatCount="indefinite" values="0;.9;0"/></circle>
+</g>
+<!-- boat -->
+<g><animateTransform attributeName="transform" type="translate" dur="6s" repeatCount="indefinite" values="0 0;0 -10;0 0"/>
+<path d="M838 150 L1010 150 L972 196 L876 196 Z" fill="#f4ead8"/><path d="M838 150 L1010 150 L996 168 L852 168 Z" fill="#e4572e"/>
+<rect x="918" y="86" width="6" height="64" rx="3" fill="#f4ead8"/><path d="M924 88 L976 146 L924 146 Z" fill="#fff7e6"/><path d="M918 98 L880 146 L918 146 Z" fill="#ffd166"/>
+</g>
+<!-- goldfish -->
+<g><animateTransform attributeName="transform" type="translate" dur="5s" repeatCount="indefinite" values="0 0;-26 -14;0 0"/>
+<path d="M1018 268 Q1078 214 1108 268 Q1078 322 1018 268 Z" fill="url(#gold)"/>
+<path d="M1022 268 L968 224 Q986 268 968 312 Z" fill="#f4842c" opacity=".9"/>
+<path d="M1048 240 Q1070 214 1092 238 Q1068 250 1048 240Z" fill="#ffd166"/>
+<circle cx="1082" cy="258" r="7" fill="#062a38"/><circle cx="1085" cy="255" r="2.4" fill="#fff"/>
+<path d="M1052 286 Q1072 298 1094 286" fill="none" stroke="#b34a12" stroke-width="4" stroke-linecap="round"/>
+</g>
+<text x="72" y="118" font-family="'PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="26" letter-spacing="6" fill="#9fe8dd">DROWNING POSTURE</text>
+<text x="68" y="196" font-family="'PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="76" font-weight="700" fill="#ffffff">溺水请注意</text>
+<text x="72" y="252" font-family="'PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="30" fill="#dffaf4">一只会提醒你抬头的桌面小鱼</text>
+<text x="72" y="300" font-family="'PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="20" fill="#bfe6df">坐姿变差时小船下沉 · 坐直之后，重新回到水面</text>
+<g font-family="'PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="17" fill="#062a38">
+<rect x="72" y="330" width="118" height="36" rx="18" fill="#ffd166"/><text x="96" y="354">本地追踪</text>
+<rect x="206" y="330" width="118" height="36" rx="18" fill="#bff3ec"/><text x="230" y="354">桌面置顶</text>
+<rect x="340" y="330" width="118" height="36" rx="18" fill="#ffffff"/><text x="364" y="354">收集养成</text>
+</g>
+</svg>
